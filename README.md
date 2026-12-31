@@ -1,7 +1,7 @@
 # career-ops-plugin-parallel
 
 Opt-in public job, compensation and company research through
-[Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp).
+[Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart).
 Search uses Fast mode. No account or API key is required. Free usage has quotas;
 errors stop the run without retrying or switching providers.
 
@@ -19,7 +19,9 @@ node plugins.mjs skill parallel
 
 Before registration, clone this repository into `plugins.local/parallel`, then
 run the same enable command. Review the capability card before confirming.
-Only `search.parallel.ai` is allowed, and all HTTP uses Career Ops' `ctx.fetch`.
+Only `mcp.parallel.ai` is allowed. Requests use Career Ops' `ctx.fetch` at
+`https://mcp.parallel.ai/mcp`. If upgrading, review the new host with
+`node plugins.mjs enable parallel` and repeat with `--confirm` to renew consent.
 No CV, tracker, pipeline, notes or credentials are read by this plugin.
 Only send public queries and public URLs; the query text and page URLs go to
 Parallel. No API keys are declared or sent. Existing search choices and core
@@ -52,14 +54,29 @@ It does not automatically replace WebSearch in your host CLI or OpenRouter runne
 The exported `createResearchRun(ctx)` API provides `search(query)` and
 `fetch(urls, objective)` for an enabled plugin context. Create one run at the
 start of each conversation/research task; reuse it for follow-ups, fetches and
-caller-controlled retries. Create a new run for a new task/reset. The opaque
-UUID belongs to that run, independently of the HTTP transport session.
+caller-controlled retries. Create a new run for a new task/reset. The first call omits
+`session_id`. Follow-ups reuse the ID returned by the server within that run,
+independently of the HTTP transport session.
 The engine currently provides per-request timeouts, but no external cancellation
 signal to plugin HTTP. Stop scheduling further calls when cancelling a task;
 an in-flight request may finish until its timeout. There are no background calls.
 
-See [the five-query role research check](examples/evaluation-research.md) for
-source-by-source results and gaps against a supplied native-search baseline.
+### What five searches found
+
+For OpenAI's [Core Services role](https://openai.com/careers/software-engineer-core-services),
+the [November 2 native-search baseline](examples/evaluation-research.md) reported
+$230K–$385K plus equity after a separate page fetch. On December 30, 2026,
+five anonymous searches with the [public query set](examples/public-queries.json)
+returned that range in the posting excerpt without a page fetch. The
+[Mixpanel posting](https://job-boards.greenhouse.io/mixpanel/jobs/8162414)
+and [market data](https://www.levels.fyi/t/software-engineer/title/distributed-systems-engineer)
+do not establish a percentile for this specific role.
+
+The new run also surfaced the [team description](https://openai.com/careers/engineering-manager-core-services-san-francisco),
+[funding announcement](https://openai.com/index/accelerating-the-next-phase-ai)
+and [task-scam warning](https://openai.com/index/disrupting-malicious-uses-of-ai-task-scam).
+Hiring pace and vacancy legitimacy remain unknown. The baseline lacks raw
+responses and was collected earlier, so this comparison cannot show a quality gain.
 
 ## Search hook
 

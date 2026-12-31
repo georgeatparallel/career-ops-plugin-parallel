@@ -22,13 +22,13 @@ const calls = [];
 const originalFetch = globalThis.fetch;
 let mode = 'ok';
 globalThis.fetch = async (url, opts) => {
- assert.equal(url, 'https://search.parallel.ai/mcp');
- assert.equal(opts.headers['User-Agent'], 'career-ops-plugin-parallel/0.1.0');
+ assert.equal(url, 'https://mcp.parallel.ai/mcp');
+ assert.equal(opts.headers['User-Agent'], 'career-ops-plugin-parallel/0.1.1');
  assert(opts.signal instanceof AbortSignal);
  const r = JSON.parse(opts.body); calls.push(r);
  if (mode === 'error') throw new Error('network failure');
  if (mode === 'timeout') return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(new DOMException('request timed out','AbortError')),{once:true}));
- const result = r.method==='initialize'?{protocolVersion:'2025-03-26'}:r.method==='tools/list'?{tools:[{name:'web_search'},{name:'web_fetch'}]}:{content:[{type:'text',text:JSON.stringify({results:[{title:'Public engineering role',url:'https://example.com/jobs/1'}]})}]};
+ const result = r.method==='initialize'?{protocolVersion:'2025-03-26'}:r.method==='tools/list'?{tools:[{name:'web_search'},{name:'web_fetch'}]}:{content:[{type:'text',text:JSON.stringify({session_id:'from-server',results:[{title:'Public engineering role',url:'https://example.com/jobs/1'}]})}]};
  return new Response(JSON.stringify({jsonrpc:'2.0',id:r.id,result}),{headers:{'content-type':'application/json'}});
 };
 try {
@@ -58,7 +58,8 @@ try {
    assert.equal(output.results.length,2);
    assert.match(output.results[0].result.content[0].text,/example.com/);
    const latest=calls.filter(r=>r.method==='tools/call').slice(-2);
-   assert.equal(latest[0].params.arguments.session_id,latest[1].params.arguments.session_id);
+   assert(!('session_id' in latest[0].params.arguments));
+   assert.equal(latest[1].params.arguments.session_id,'from-server');
  } finally {if(oldRoot===undefined)delete process.env.CAREER_OPS_ROOT;else process.env.CAREER_OPS_ROOT=oldRoot;}
- console.log(JSON.stringify({passed:true,requestObserved:true,userAgent:'career-ops-plugin-parallel/0.1.0',loaderVerified:true,disabledPreserved:true,guardedEgress:true,resultConsumed:true,timeoutVerified:true,requestCount:calls.length}));
+ console.log(JSON.stringify({passed:true,requestObserved:true,userAgent:'career-ops-plugin-parallel/0.1.1',loaderVerified:true,disabledPreserved:true,guardedEgress:true,resultConsumed:true,timeoutVerified:true,requestCount:calls.length}));
 } finally {globalThis.fetch=originalFetch;}

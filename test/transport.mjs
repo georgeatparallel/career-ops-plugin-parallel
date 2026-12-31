@@ -1,13 +1,17 @@
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import plugin, { createResearchRun, searchResults } from '../index.mjs';
 
+const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url)));
+assert.deepEqual(manifest.allowedHosts, ['mcp.parallel.ai']);
 const observed = [];
 let failure;
 const ctx = { fetch: async (url, opts) => {
-  assert.equal(url, 'https://search.parallel.ai/mcp');
-  assert.equal(opts.headers['User-Agent'], 'career-ops-plugin-parallel/0.1.0');
+  assert.equal(url, 'https://mcp.parallel.ai/mcp');
+  assert.equal(opts.headers['User-Agent'], 'career-ops-plugin-parallel/0.1.1');
   assert.equal(opts.timeoutMs, 15000);
   const request = JSON.parse(opts.body);
+  if (request.method === 'initialize') assert.equal(request.params.clientInfo.version, manifest.version);
   observed.push(request);
   if (failure && request.method === 'tools/call') {
     const error = failure; failure = null; throw error;
@@ -15,7 +19,13 @@ const ctx = { fetch: async (url, opts) => {
   let result = {};
   if (request.method === 'initialize') result = { protocolVersion: '2025-03-26' };
   if (request.method === 'tools/list') result = { tools: [{ name: 'web_search' }, { name: 'web_fetch' }] };
-  if (request.method === 'tools/call') result = { content: [{ type: 'text', text: JSON.stringify({ results: [{ title: 'Public role', url: 'https://example.com/jobs/1' }, {url:'javascript:bad'}] }) }] };
+  if (request.method === 'tools/call') {
+    const args = request.params.arguments;
+    result = { structuredContent: {
+      ...(!args.session_id && { session_id: 'server-' + args.objective }),
+      results: [{ title: 'Public role', url: 'https://example.com/jobs/1' }, {url:'javascript:bad'}],
+    } };
+  }
   return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }), { headers: { 'content-type': 'application/json', 'mcp-session-id': 'transport-only' } });
 } };
 const first = createResearchRun(ctx), second = createResearchRun(ctx);
@@ -24,18 +34,19 @@ await first.fetch(['https://example.com/jobs/1']);
 await first.search('public followup');
 assert.deepEqual(searchResults(a), [{ title: 'Public role', url: 'https://example.com/jobs/1', company: '', location: '' }]);
 let calls = observed.filter(r => r.method === 'tools/call');
-const session = calls[0].params.arguments.session_id;
-assert.notEqual(session, calls[1].params.arguments.session_id);
+const session = 'server-public role';
+for (const call of calls.slice(0, 2)) assert(!('session_id' in call.params.arguments));
 assert.equal(calls[2].params.arguments.session_id, session);
 assert.equal(calls[3].params.arguments.session_id, session);
-assert.notEqual(session, 'transport-only');
+await second.search('independent followup');
+assert.equal(observed.at(-1).params.arguments.session_id, 'server-public company');
 failure = new Error('quota 429');
 await assert.rejects(first.search('public retry'), /quota 429/);
 await first.search('public retry');
 calls = observed.filter(r => r.method === 'tools/call');
 assert(calls.slice(-2).every(r => r.params.arguments.session_id === session));
 await createResearchRun(ctx).search('new task');
-assert.notEqual(observed.at(-1).params.arguments.session_id, session);
+assert(!('session_id' in observed.at(-1).params.arguments));
 for (const name of ['AbortError', 'TimeoutError']) {
   failure = new DOMException(name, name);
   await assert.rejects(first.search('public error'), { name });
