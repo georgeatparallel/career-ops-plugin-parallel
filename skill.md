@@ -13,5 +13,5 @@ host CLI's tools automatically and never changes scores or submits applications.
 The generic `plugins.mjs run parallel search` command writes sources into the
 job pipeline unless `--dry-run` is supplied. For company/compensation research,
 use the read-only command instead. A new command starts a new research run;
-related searches within it share one opaque session ID. Quotas/errors stop the
-run, with no silent provider fallback or automatic retry.
+related searches reuse the session ID supplied by the server. Quotas/errors
+stop the run, with no silent provider fallback or automatic retry.
